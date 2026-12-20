@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rejoin Tool</title>
+<style>
+:root{
+  --bg:#f4f5f7;--surface:#ffffff;--text:#15181d;--muted:#5b6472;--line:#e2e5ea;
+  --accent:#0f766e;--on-accent:#ffffff;--accent-soft:#e6f4f2;--accent-soft-text:#0f766e;
+  --ok:#15803d;--warn:#b45309;--err:#b91c1c;--off:#9aa3af;
+  --radius:10px;color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#0f1216;--surface:#161a20;--text:#e8eaed;--muted:#9aa3af;--line:#262c35;
+  --accent:#2dd4bf;--on-accent:#042f2b;--accent-soft:#12302d;--accent-soft-text:#5eead4;
+  --ok:#4ade80;--warn:#fbbf24;--err:#f87171;--off:#5b6472;color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select,summary,label[for],input[type=checkbox]{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.55}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{min-height:100vh}
+.side{width:220px;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 12px;position:fixed;left:0;top:0;bottom:0;overflow-y:auto;z-index:4}
+.brand{font-weight:700;font-size:16px;padding:4px 10px 18px}
+.brand small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
+.tabs{display:flex;flex-direction:column;gap:2px}
+.tab{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;border-radius:8px;padding:11px 10px;min-height:44px;text-align:left;color:var(--muted);font-weight:500}
+.tab svg{width:20px;height:20px;flex:0 0 20px}
+.tab:hover{background:var(--bg);color:var(--text)}
+.tab[aria-current="page"]{background:var(--accent-soft);color:var(--accent-soft-text);font-weight:650}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:0 4px}
+.linkbtn{border:0;background:none;color:var(--muted);padding:8px 6px;text-align:left;min-height:44px;border-radius:8px}
+.linkbtn:hover{color:var(--text);background:var(--bg)}
+
+main{margin-left:220px;min-width:0;padding:28px 32px 40px;max-width:1120px}
+.page{display:none}.page.on{display:block}
+h1{font-size:22px;margin:0 0 18px;font-weight:700}
+h2{font-size:15px;margin:0 0 12px;font-weight:650}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 16px;min-height:44px;font-weight:550}
+.btn:hover{border-color:var(--muted)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--err);border-color:var(--err);background:transparent}
+.btn.full{width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+.hero{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.hero .state{flex:1 1 220px}
+.hero .big{font-size:20px;font-weight:700}
+.hero .btn{min-width:150px}
+.light{width:12px;height:12px;border-radius:50%;background:var(--off);flex:0 0 12px}
+.light.ok{background:var(--ok)}.light.warn{background:var(--warn)}.light.err{background:var(--err)}
+
+.clones{list-style:none;margin:0;padding:0}
+.clone{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.clone:first-child{border-top:0}
+.clone .who{flex:1 1 180px;min-width:0}
+.clone .name{font-weight:600}
+.clone .sub{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.clone .st{font-size:13.5px;min-width:120px}
+.clone .st.ok{color:var(--ok)}.clone .st.warn{color:var(--warn)}.clone .st.err{color:var(--err)}.clone .st.off{color:var(--muted)}
+.clone .acts{display:flex;gap:6px;align-items:center}
+.clone .acts .btn{padding:6px 12px}
+.foot{font-size:13px;color:var(--muted);margin-top:4px}
+
+.empty{padding:24px 8px;text-align:center;color:var(--muted)}
+.empty .btn{margin-top:12px}
+
+label.f{display:block;font-size:13.5px;font-weight:550;margin:14px 0 6px}
+label.f:first-child{margin-top:0}
+.hint{display:block;font-weight:400;color:var(--muted);font-size:12.5px;margin-top:2px}
+input[type=text],input[type=number],input[type=password],select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:13px;resize:vertical}
+
+.switch{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.switch:first-child{border-top:0;padding-top:0}
+.switch .lbl{flex:1}
+.switch input{appearance:none;width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;flex:0 0 44px;margin:0;transition:background .15s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.switch input:checked{background:var(--accent)}
+.switch input:checked::after{left:21px}
+
+details{border-top:1px solid var(--line);margin-top:16px;padding-top:6px}
+summary{padding:10px 0;font-weight:550;color:var(--muted);min-height:44px;display:flex;align-items:center}
+summary:hover{color:var(--text)}
+
+.counts{display:flex;gap:28px;flex-wrap:wrap}
+.counts b{display:block;font-size:24px}
+.counts span{font-size:13px;color:var(--muted)}
+
+.logs{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;height:60vh;overflow:auto;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.shot{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);margin-top:14px;display:none}
+
+.banner{display:none;background:var(--surface);border:1px solid var(--err);color:var(--err);border-radius:var(--radius);padding:12px 16px;margin-bottom:16px}
+#toast{position:fixed;right:20px;bottom:20px;background:var(--text);color:var(--bg);padding:11px 16px;border-radius:8px;display:none;z-index:9;max-width:calc(100vw - 40px)}
+#login{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
+#login .box{width:100%;max-width:380px}
+
+@media (max-width:720px){
+  .side{width:72px;padding:12px 6px}
+  .brand,.side-foot .txt{display:none}
+  .tab{flex-direction:column;gap:4px;padding:9px 2px;font-size:11px;text-align:center;justify-content:center}
+  .side-foot{padding:0}
+  .side-foot .linkbtn{font-size:11px;text-align:center;padding:8px 2px}
+  main{margin-left:72px;padding:18px 14px 32px}
+  .hero .btn{width:100%}
+  .clone .acts{width:100%}
+  .clone .acts .btn{flex:1 1 auto;padding:6px 8px;font-size:14px;white-space:nowrap}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" aria-label="Sections">
+    <div class="brand">Rejoin Tool<small id="dev_name">&nbsp;</small></div>
+    <div class="tabs">
+      <button class="tab" data-p="home" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>Home</button>
+      <button class="tab" data-p="accounts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>Accounts</button>
+      <button class="tab" data-p="game">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="4"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="16" cy="11" r="1" fill="currentColor"/><circle cx="18" cy="14" r="1" fill="currentColor"/></svg>Game</button>
+      <button class="tab" data-p="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
+      <button class="tab" data-p="tools">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Device</button>
+      <button class="tab" data-p="logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Logs</button>
+    </div>
+    <div class="side-foot">
+      <button class="linkbtn" id="theme_btn" type="button">Dark theme</button>
+    </div>
+  </nav>
+
+  <main>
+    <div class="banner" id="offline" role="alert">Can't reach the tool. Check that the phone is on and the panel is running. Retrying every few seconds.</div>
+
+    <section class="page on" id="p_home" aria-labelledby="h_home">
+      <h1 id="h_home">Home</h1>
+      <div class="box hero">
+        <span class="light" id="mon_light" aria-hidden="true"></span>
+        <div class="state">
+          <div class="big" id="mon_title">Loading...</div>
+          <div class="muted small" id="mon_sub">&nbsp;</div>
+        </div>
+        <button class="btn primary" id="btn_main" type="button" disabled>Start</button>
+      </div>
+
+      <div class="box">
+        <div class="row" style="justify-content:space-between;margin-bottom:4px">
+          <h2 style="margin:0">Clones</h2>
+          <button class="btn" id="btn_rejoin_all" type="button">Rejoin all</button>
+        </div>
+        <ul class="clones" id="clones"><li class="empty">Loading clones...</li></ul>
+      </div>
+      <div class="foot" id="sys_line">&nbsp;</div>
+    </section>
+
+    <section class="page" id="p_accounts" aria-labelledby="h_acc">
+      <h1 id="h_acc">Accounts</h1>
+      <div class="box">
+        <div class="counts">
+          <div><b id="a_queue">-</b><span>Waiting to be used</span></div>
+          <div><b id="a_done">-</b><span>Finished</span></div>
+          <div><b id="a_dead">-</b><span>Dead</span></div>
+        </div>
+      </div>
+      <div class="box">
+        <label class="f" for="ck_box">Add accounts<span class="hint">One per line: the .ROBLOSECURITY cookie, or user:pass:cookie.</span></label>
+        <textarea id="ck_box" placeholder="Paste cookies here"></textarea>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="btn_add" type="button">Add accounts</button>
+          <button class="btn" id="btn_check" type="button">Remove dead accounts</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="p_game" aria-labelledby="h_game">
+      <h1 id="h_game">Game</h1>
+      <div class="box">
+        <label class="f" for="link_box">Game ID or VIP link<span class="hint">For example 2753915549, or a roblox.com share link.</span></label>
+        <input type="text" id="link_box" placeholder="Game ID or link">
+        <label class="f" for="link_inst">Use it for</label>
+        <select id="link_inst"><option value="all">All clones</option></select>
+        <button class="btn primary full" style="margin-top:14px" id="btn_link" type="button">Save game</button>
+      </div>
+      <div class="box">
+        <h2>Timing</h2>
+        <label class="f" for="prof_sel">Profile</label>
+        <select id="prof_sel"></select>
+        <div id="prof_main"></div>
+        <details><summary>More timing options</summary><div id="prof_more"></div></details>
+        <button class="btn primary full" style="margin-top:14px" id="btn_prof" type="button">Save timing</button>
+      </div>
+      <div class="box" id="bf_box" style="display:none">
+        <h2>Blox Fruits: move to the next account when</h2>
+        <div class="row">
+          <div style="flex:1 1 140px"><label class="f" for="bf_level">Level reaches</label><input type="number" min="0" id="bf_level"></div>
+          <div style="flex:1 1 140px"><label class="f" for="bf_beli">Beli reaches</label><input type="number" min="0" id="bf_beli"></div>
+          <div style="flex:1 1 140px"><label class="f" for="bf_frag">Fragments reach</label><input type="number" min="0" id="bf_frag"></div>
+          <div style="flex:1 1 140px"><label class="f" for="bf_race">Race or version</label><input type="text" id="bf_race" placeholder="0, 4 or Cyborg V4"></div>
+        </div>
+        <details><summary>Required items</summary><div id="bf_checks"></div></details>
+        <button class="btn primary full" style="margin-top:14px" id="btn_bf" type="button">Save Blox Fruits rules</button>
+      </div>
+    </section>
+
+    <section class="page" id="p_settings" aria-labelledby="h_set">
+      <h1 id="h_set">Settings</h1>
+      <div class="box">
+        <div id="cfg_main"></div>
+        <details><summary>More options</summary><div id="cfg_more"></div></details>
+      </div>
+      <div class="box">
+        <h2>Discord</h2>
+        <div id="cfg_discord"></div>
+        <details><summary>More Discord options</summary><div id="cfg_discord_more"></div></details>
+        <button class="btn full" style="margin-top:12px" id="btn_wh" type="button">Send a test message</button>
+      </div>
+      <button class="btn primary full" id="btn_save_cfg" type="button">Save settings</button>
+      <div class="box" style="margin-top:16px">
+        <div class="switch"><label class="lbl" for="boot_sw">Open the panel when the phone starts<span class="hint" id="boot_hint">Needs the Termux:Boot app, opened once.</span></label><input type="checkbox" role="switch" id="boot_sw"></div>
+        <div class="switch"><span class="lbl">Signed in on this browser<span class="hint">Change the password on the phone with rejoin web-setup --new-password</span></span><button class="btn" id="btn_logout" type="button">Sign out</button></div>
+      </div>
+    </section>
+
+    <section class="page" id="p_tools" aria-labelledby="h_tools">
+      <h1 id="h_tools">Device</h1>
+      <div class="box">
+        <h2>Find clones</h2>
+        <p class="muted small" style="margin:0 0 12px">Adds new Roblox apps, removes uninstalled ones, and copies the check script to your executor.</p>
+        <button class="btn primary" id="btn_scan" type="button">Find clones</button>
+        <details><summary>Scan options</summary>
+          <label class="f" for="scan_prof">Profile for found clones</label><select id="scan_prof"></select>
+          <label class="f" for="scan_target">Game ID or link<span class="hint">Leave empty to keep each clone's game.</span></label><input type="text" id="scan_target" placeholder="Game ID or link">
+        </details>
+      </div>
+      <div class="box">
+        <h2>Window layout</h2>
+        <label class="f" for="layout_sel">Layout</label>
+        <select id="layout_sel">
+          <option value="left_to_right">Left to right</option>
+          <option value="horizontal_strip">One row</option>
+          <option value="grid">Grid</option>
+          <option value="tiny">Small tiles</option>
+        </select>
+        <div class="switch" style="margin-top:12px"><label class="lbl" for="autosort_sw">Keep windows arranged</label><input type="checkbox" role="switch" id="autosort_sw"></div>
+        <button class="btn" id="btn_arrange" type="button">Arrange now</button>
+      </div>
+      <div class="box">
+        <h2>Phone</h2>
+        <div class="row">
+          <button class="btn" id="btn_shot" type="button">Show screen</button>
+          <button class="btn" id="btn_ram" type="button">Free up RAM</button>
+          <button class="btn" id="btn_opt" type="button">Speed up cloud phone</button>
+        </div>
+        <img id="shot" class="shot" alt="Current phone screen" width="1080" height="1920">
+      </div>
+    </section>
+
+    <section class="page" id="p_logs" aria-labelledby="h_logs">
+      <h1 id="h_logs">Logs</h1>
+      <div class="box">
+        <label class="f" for="log_filter">Filter</label>
+        <input type="text" id="log_filter" placeholder="For example 279 or clone1">
+        <div class="logs" id="logs" style="margin-top:12px" tabindex="0" aria-label="Log lines">Loading...</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="login" role="dialog" aria-modal="true" aria-labelledby="login_h">
+  <div class="box">
+    <h2 id="login_h">Enter the panel password</h2>
+    <p class="muted small" style="margin-top:0">It was shown when you ran web-setup on the phone.</p>
+    <label class="f" for="login_pw">Password</label>
+    <input type="password" id="login_pw" autocomplete="current-password">
+    <button class="btn primary full" style="margin-top:14px" id="btn_login" type="button">Open panel</button>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const p = new URLSearchParams(location.search);
+  const t = p.get('token');
+  if (t) {
+    localStorage.setItem('rj_token', t.trim());
+    p.delete('token');
+    const qs = p.toString();
+    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
+  }
+})();
+
+const $ = id => document.getElementById(id);
+const STATUS = {
+  RUNNING:['In game','ok'], LAUNCHING:['Opening','warn'], REJOINING:['Rejoining','warn'], ROTATING:['Switching account','warn'],
+  WAITING_COOKIE:['Needs an account','warn'], PAUSED_CHALLENGE:['Captcha, paused','err'], ERROR:['Error','err'],
+  RETIRED:['Retired','off'], STOPPED:['Stopped','off'], IDLE:['Waiting','off'], DISABLED:['Off','off']
+};
+const CFG_MAIN = {device_name:['Device name','Shown in Discord messages.']};
+const CFG_MORE = {
+  stagger_launch_seconds:['Seconds between opening clones',''],
+  auto_clean_ram_minutes:['Free RAM every N minutes','0 turns this off.'],
+  error_264_action:['When an account is already in use (error 264)','cooldown waits, rotate switches account.'],
+  auto_dismiss_anr:['Close "App not responding" pop-ups',''],
+  change_acc_cus:['Switch account when the game script says it is done',''],
+  change_acc_bf:['Blox Fruits account rules','Shows the rules on the Game page.'],
+  kill_all_on_crash:['Restart every clone when one crashes',''],
+  auto_block_accounts:['Block my accounts from each other','Keeps clones out of the same server.'],
+  server_hop_on_disconnect:['Join a different server after a disconnect','Can send your cookie to roproxy.com, a third-party proxy.'],
+  download_hub_sync:['Read new cookies from Download/cookie.txt',''],
+  stay_awake:['Keep the screen on',''],
+};
+const CFG_DISCORD = {webhook:['Webhook URL','Leave empty to turn Discord off.']};
+const CFG_DISCORD_MORE = {
+  webhook_change_url:['Webhook for account switches','Empty uses the main webhook.'],
+  webhook_alert_url:['Webhook for errors and captchas','Empty uses the main webhook.'],
+  webhook_ping:['Mention','For example @everyone or <@your id>.'],
+  webhook_interval_minutes:['Send a status update every N minutes','0 turns this off.'],
+  webhook_screenshot:['Attach a screenshot',''],
+};
+const PROF_MAIN = {rejoin_after_minutes:['Rejoin every N minutes','0 only rejoins after a disconnect.'], rotate_after_minutes:['Switch account every N minutes','0 turns this off.']};
+const PROF_MORE = {
+  heartbeat_timeout:['Rejoin after N seconds with no signal from the game',''],
+  launch_grace:['Seconds to wait after opening a clone',''],
+  max_rejoins_before_rotate:['Switch account after N failed rejoins','0 turns this off.'],
+  check_method:['How to check the game','hybrid uses the executor script and the Roblox log. online uses the Roblox website.'],
+  when_no_cookies:['When no accounts are left','wait keeps the clone open, stop closes it.'],
+  clear_cache_on_rejoin:['Clear cache on every rejoin',''],
+  server_hop:['Join a different server after a disconnect','Can send your cookie to roproxy.com, a third-party proxy.'],
+  fps_cap:['FPS limit','0 means no limit.'],
+  max_ram_mb:['Restart a clone above N MB of RAM','0 turns this off.'],
+};
+const BF_ITEMS = {god_human:'Godhuman',sanguine_art:'Sanguine Art',cursed_dual_katana:'Cursed Dual Katana',true_triple_katana:'True Triple Katana',shark_anchor:'Shark Anchor',skull_guitar:'Skull Guitar',mirror_fractal:'Mirror Fractal',valkyrie_helm:'Valkyrie Helm',pull_level:'Lever pulled'};
+
+let S = {status:null, settings:null, alive:false, logs:[], bfInit:false, layout:{mode:'left_to_right', on:true}};
+
+const ERRORS = {
+  webhook_not_configured:'Add a webhook URL in Settings first.',
+  no_roblox_packages:'No Roblox apps found on this phone.',
+  instance_not_found:'That clone no longer exists. Try Find clones.',
+  profile_not_found:'That profile no longer exists.',
+  busy:'Still working on the last request. Try again in a moment.',
+  use_rejoin_panel_for_this:'Start and Stop only work in the panel opened by web-setup.',
+  not_running:'Auto-rejoin is not running.',
+};
+function errText(e){ if(!e) return 'Something went wrong. Check the Logs page.'; return ERRORS[e] || (String(e).includes(':') ? String(e) : 'Something went wrong ('+e+'). Check the Logs page.'); }
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200);}
+function mins(s){s=Math.max(0,Math.round(s||0));const m=Math.floor(s/60);return m?`${m} min`:`${s} s`;}
+function headers(json){const h={};const t=localStorage.getItem('rj_token');if(t)h.Authorization='Bearer '+t;if(json)h['Content-Type']='application/json';return h;}
+
+async function api(path, body){
+  const opt = body===undefined ? {headers:headers(false)} : {method:'POST',headers:headers(true),body:JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  if(r.status===401){showLogin();throw new Error('auth');}
+  return r.json();
+}
+async function act(action, extra={}, quiet=false){
+  try{
+    const d = await api('/api/action', {action, ...extra});
+    if(!quiet) toast(d.ok ? (d.message||'Done') : errText(d.error));
+    setTimeout(refresh, 500);
+    return d;
+  }catch(e){ if(e.message!=='auth') toast('Can\'t reach the tool'); }
+}
+async function busy(btn, label, fn){
+  const old=btn.textContent; btn.disabled=true; btn.textContent=label;
+  try{ return await fn(); } finally { btn.disabled=false; btn.textContent=old; }
+}
+
+function showLogin(){ $('login').style.display='flex'; $('login_pw').focus(); }
+$('btn_login').onclick = () => { localStorage.setItem('rj_token',$('login_pw').value.trim()); $('login').style.display='none'; refresh(); loadSettings(); };
+$('login_pw').onkeydown = e => { if(e.key==='Enter') $('btn_login').click(); };
+$('btn_logout').onclick = () => { localStorage.removeItem('rj_token'); location.reload(); };
+
+function applyTheme(t){ document.documentElement.dataset.theme=t; $('theme_btn').textContent = t==='dark'?'Light theme':'Dark theme'; }
+applyTheme(localStorage.getItem('rj_theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('theme_btn').onclick = () => { const t=document.documentElement.dataset.theme==='dark'?'light':'dark'; localStorage.setItem('rj_theme',t); applyTheme(t); };
+
+function openPage(name){
+  document.querySelectorAll('.tab').forEach(b=>{ if(b.dataset.p===name) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on', p.id==='p_'+name));
+  if(name==='logs') loadLogs();
+  if(['game','settings','tools'].includes(name)) loadSettings();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>openPage(b.dataset.p));
+
+function renderClones(list){
+  const ul=$('clones');
+  if(!list.length){
+    ul.innerHTML='<li class="empty">No clones found yet.<br><button class="btn primary" type="button" id="btn_scan_empty">Find clones</button></li>';
+    $('btn_scan_empty').onclick=e=>scan(e.target);
+    return;
+  }
+  ul.innerHTML = list.map(r=>{
+    const off = r.enabled===false;
+    const key = off ? 'DISABLED' : (S.alive ? (r.status||'IDLE') : 'STOPPED');
+    const [label, tone] = STATUS[key] || [key,'off'];
+    const extra = [];
+    if(S.alive && !off){
+      if(r.last_error_code) extra.push('error '+r.last_error_code);
+      if(r.next_rejoin_in!=null && key==='RUNNING') extra.push('rejoins in '+mins(r.next_rejoin_in));
+    }
+    const n=esc(r.name), live = S.alive && !off;
+    return `<li class="clone">
+      <span class="light ${tone}" aria-hidden="true"></span>
+      <div class="who"><div class="name">${esc(r.username && r.username!=='-' ? r.username : 'No account yet')}</div><div class="sub">${n}${r.target?' · game '+esc(r.target):''}</div></div>
+      <div class="st ${tone}">${esc(label)}${extra.length?'<div class="sub">'+esc(extra.join(', '))+'</div>':''}</div>
+      <div class="acts">
+        <button class="btn" type="button" data-a="rejoin_instance" data-n="${n}" ${live?'':'disabled'} aria-label="Rejoin ${n}">Rejoin</button>
+        <button class="btn" type="button" data-a="rotate_instance" data-n="${n}" ${live?'':'disabled'} aria-label="Next account on ${n}">Next account</button>
+        <button class="btn" type="button" data-t="${n}" data-on="${off?1:0}" aria-label="${off?'Turn on':'Turn off'} ${n}">${off?'Turn on':'Turn off'}</button>
+      </div></li>`;
+  }).join('');
+  ul.querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>busy(b,'...',()=>act(b.dataset.a,{instance:b.dataset.n})));
+  ul.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>busy(b,'...',async()=>{
+    const enable=b.dataset.on==='1';
+    try{ const d=await api('/api/instances',{name:b.dataset.t,enabled:enable}); toast(d.ok?(enable?'Clone turned on':'Clone turned off'):errText(d.error)); refresh(); }catch(e){}
+  }));
+}
+
+async function refresh(){
+  try{
+    const d = await api('/api/status');
+    $('offline').style.display='none';
+    if(!d.ok) return;
+    S.status=d; S.alive=!!d.daemon_alive;
+    const list=d.instances||[], on=list.filter(i=>i.enabled!==false), ingame=on.filter(i=>i.status==='RUNNING').length;
+    const c=d.counts||{}, s=d.system||{}, cs=d.config_summary||{};
+    $('dev_name').textContent = cs.device_name || '\u00a0';
+
+    let tone='off', title='Stopped', sub='Press Start to keep every clone in game.';
+    if(!list.length){ sub='Find your Roblox clones first, then press Start.'; }
+    if(S.alive){
+      title = ingame===on.length && on.length ? 'All clones in game' : `${ingame} of ${on.length} clones in game`;
+      tone = ingame===on.length && on.length ? 'ok' : 'warn';
+      sub = 'Auto-rejoin is on.' + (c.queue? ` ${c.queue} account${c.queue===1?'':'s'} waiting.` : (on.some(i=>i.status==='WAITING_COOKIE') ? ' Add accounts on the Accounts page.' : ''));
+    }
+    $('mon_light').className='light '+tone;
+    $('mon_title').textContent=title; $('mon_sub').textContent=sub;
+    const mb=$('btn_main');
+    mb.disabled = d.control===false;
+    mb.textContent = S.alive?'Stop':'Start';
+    mb.className = 'btn '+(S.alive?'danger':'primary');
+    mb.dataset.kind = S.alive?'stop':'start';
+    $('btn_rejoin_all').disabled = !S.alive;
+
+    renderClones(list);
+    $('sys_line').textContent = `Phone: CPU ${Math.round(s.cpu_pct||0)}%, RAM ${Math.round(s.ram_used_mb||0)} of ${Math.round(s.ram_total_mb||0)} MB`;
+    $('a_queue').textContent=c.queue??0; $('a_done').textContent=c.done??0; $('a_dead').textContent=c.dead??0;
+
+    const sel=$('link_inst'), prev=sel.value||'all';
+    sel.innerHTML='<option value="all">All clones</option>'+list.map(i=>`<option value="${esc(i.name)}">${esc(i.name)}</option>`).join('');
+    if([...sel.options].some(o=>o.value===prev)) sel.value=prev;
+
+    if(typeof cs.sort_tabs==='boolean'){ S.layout={on:cs.sort_tabs, mode:cs.tiny_sort_tabs?'tiny':(cs.sort_tabs_mode||'left_to_right')}; $('layout_sel').value=S.layout.mode; $('autosort_sw').checked=S.layout.on; }
+
+    if(!S.bfInit && d.change_config){
+      S.bfInit=true; const cc=d.change_config;
+      $('bf_level').value=cc.level||0; $('bf_beli').value=cc.beli||0; $('bf_frag').value=cc.fragment||0; $('bf_race').value=cc.race_ver??'';
+      $('bf_checks').innerHTML=Object.entries(BF_ITEMS).map(([k,v])=>`<div class="switch"><label class="lbl" for="bf_${k}">${v}</label><input type="checkbox" role="switch" id="bf_${k}" ${cc[k]?'checked':''}></div>`).join('');
+    }
+  }catch(e){
+    if(e.message!=='auth'){ $('offline').style.display='block'; $('mon_title').textContent='Not connected'; $('mon_light').className='light err'; $('btn_main').disabled=true; }
+  }
+}
+
+$('btn_main').onclick = e => busy(e.target, $('btn_main').dataset.kind==='stop'?'Stopping...':'Starting...', ()=>act('monitor_'+$('btn_main').dataset.kind));
+$('btn_rejoin_all').onclick = e => busy(e.target,'Rejoining...',()=>act('rejoin_instance',{instance:'all'}));
+
+function field(prefix, key, kind, val, labels){
+  const [lab, hint] = labels[key] || [key,''];
+  const id=prefix+key, h=hint?`<span class="hint">${esc(hint)}</span>`:'';
+  if(kind==='bool') return `<div class="switch"><label class="lbl" for="${id}">${esc(lab)}${h}</label><input type="checkbox" role="switch" id="${id}" ${val?'checked':''}></div>`;
+  const input = Array.isArray(kind)
+    ? `<select id="${id}">${kind.map(o=>`<option ${o===val?'selected':''}>${esc(o)}</option>`).join('')}</select>`
+    : `<input type="${kind==='num'?'number':'text'}" ${kind==='num'?'min="0" step="any"':''} id="${id}" value="${esc(val??'')}">`;
+  return `<label class="f" for="${id}">${esc(lab)}${h}</label>${input}`;
+}
+function fields(prefix, labels, kinds, values){ return Object.keys(labels).filter(k=>k in kinds).map(k=>field(prefix,k,kinds[k],values[k],labels)).join(''); }
+function read(prefix, key, kind){ const el=$(prefix+key); if(!el) return undefined; return kind==='bool'?el.checked:el.value; }
+
+async function loadSettings(){
+  try{
+    const d=await api('/api/settings'); if(!d.ok) return; S.settings=d;
+    const k=d.config_fields, v=d.config;
+    $('cfg_main').innerHTML=fields('c_',CFG_MAIN,k,v);
+    $('cfg_more').innerHTML=fields('c_',CFG_MORE,k,v);
+    $('cfg_discord').innerHTML=fields('c_',CFG_DISCORD,k,v);
+    $('cfg_discord_more').innerHTML=fields('c_',CFG_DISCORD_MORE,k,v);
+    $('boot_sw').checked = d.boot_mode==='panel';
+    $('boot_hint').textContent = d.boot_mode==='run' ? 'Right now the phone starts auto-rejoin directly. Turn this on to open the panel instead.' : 'Needs the Termux:Boot app, opened once.';
+    $('bf_box').style.display = v.change_acc_bf ? '' : 'none';
+    const opts=d.profiles.map(p=>`<option>${esc(p)}</option>`).join('');
+    for(const id of ['prof_sel','scan_prof']){
+      const el=$(id), prev=el.value; el.innerHTML=opts;
+      if(d.profiles.includes(prev)) el.value=prev;
+      else if(d.instances.length && d.profiles.includes(d.instances[0].profile)) el.value=d.instances[0].profile;
+    }
+    renderProfile();
+  }catch(e){}
+}
+function renderProfile(){
+  const d=S.settings; if(!d) return;
+  const vals=(d.profile_values||{})[$('prof_sel').value]||{};
+  $('prof_main').innerHTML=fields('p_',PROF_MAIN,d.profile_fields,vals);
+  $('prof_more').innerHTML=fields('p_',PROF_MORE,d.profile_fields,vals);
+}
+$('prof_sel').onchange=renderProfile;
+
+$('btn_prof').onclick = e => busy(e.target,'Saving...',async()=>{
+  const d=S.settings; if(!d) return; const out={};
+  for(const k of Object.keys(d.profile_fields)){ const v=read('p_',k,d.profile_fields[k]); if(v!==undefined) out[k]=v; }
+  const r=await api('/api/profile',{name:$('prof_sel').value,fields:out});
+  toast(r.ok?'Timing saved':errText(r.error)); loadSettings();
+});
+$('btn_save_cfg').onclick = e => busy(e.target,'Saving...',async()=>{
+  const d=S.settings; if(!d) return; const out={};
+  for(const k of Object.keys(d.config_fields)){ const v=read('c_',k,d.config_fields[k]); if(v!==undefined) out[k]=v; }
+  const r=await api('/api/settings',{config:out});
+  toast(r.ok?'Settings saved':errText(r.error)); loadSettings(); refresh();
+});
+$('boot_sw').onchange = async e => { await act(e.target.checked?'boot_enable':'boot_disable'); loadSettings(); };
+$('btn_wh').onclick = e => busy(e.target,'Sending...',()=>act('webhook_test'));
+
+$('btn_add').onclick = e => busy(e.target,'Adding...',async()=>{
+  const text=$('ck_box').value.trim(); if(!text){toast('Paste at least one cookie first');return;}
+  try{ const d=await api('/api/cookies',{text}); if(d.ok){ toast(d.added?`Added ${d.added} account${d.added===1?'':'s'}`:'No new accounts found in that text'); $('ck_box').value=''; refresh(); } }catch(e){}
+});
+$('btn_check').onclick = e => busy(e.target,'Checking accounts...',async()=>{
+  const d=await act('validate_cookies',{},true);
+  if(d&&d.ok&&d.result){ const r=d.result; toast(r.total?`Checked ${r.total}: ${r.ok} good, ${r.dead} dead removed, ${r.challenge} captcha`:'No accounts to check'); }
+});
+$('btn_link').onclick = e => busy(e.target,'Saving...',async()=>{
+  try{ const d=await api('/api/links',{instance:$('link_inst').value,target:$('link_box').value.trim()}); toast(d.ok?`Game saved for ${d.updated} clone${d.updated===1?'':'s'}`:'Did not work'); refresh(); }catch(e){}
+});
+$('btn_bf').onclick = e => busy(e.target,'Saving...',async()=>{
+  const race=$('bf_race').value.trim();
+  const body={level:+$('bf_level').value||0,beli:+$('bf_beli').value||0,fragment:+$('bf_frag').value||0,race_ver:/^\d+$/.test(race)?+race:race};
+  for(const k of Object.keys(BF_ITEMS)){ const el=$('bf_'+k); if(el) body[k]=el.checked; }
+  try{ const d=await api('/api/change-config',body); toast(d.ok?'Blox Fruits rules saved':'Did not work'); }catch(e){}
+});
+
+async function scan(btn){
+  return busy(btn,'Searching...',async()=>{
+    const extra = S.settings ? {profile:$('scan_prof').value, target:$('scan_target').value.trim()} : {};
+    const d=await act('detect_clones',extra,true);
+    if(d) toast(d.ok?`Found ${d.packages.length} clone${d.packages.length===1?'':'s'}`:errText(d.error));
+    loadSettings();
+  });
+}
+$('btn_scan').onclick = e => scan(e.target);
+$('layout_sel').onchange = e => setLayout(e.target.value, $('autosort_sw').checked);
+$('autosort_sw').onchange = e => setLayout($('layout_sel').value, e.target.checked);
+async function setLayout(mode,on){ const d=await act('set_tab_layout',{mode,sort_tabs:on},true); if(d&&d.ok) toast('Layout saved'); }
+$('btn_arrange').onclick = e => busy(e.target,'Arranging...',()=>act('sort_tabs',{mode:$('layout_sel').value}));
+$('btn_ram').onclick = e => busy(e.target,'Working...',()=>act('clean_ram'));
+$('btn_opt').onclick = e => busy(e.target,'Working...',()=>act('optimize_cloud'));
+$('btn_shot').onclick = e => busy(e.target,'Loading...',async()=>{
+  try{
+    const r=await fetch('/api/screenshot.png?ts='+Date.now(),{headers:headers(false)});
+    if(!r.ok){toast('Screen not available');return;}
+    const img=$('shot'); if(img.src) URL.revokeObjectURL(img.src);
+    img.src=URL.createObjectURL(await r.blob()); img.style.display='block';
+  }catch(e){ toast('Screen not available'); }
+});
+
+async function loadLogs(){ try{ const d=await api('/api/logs'); S.logs=d.lines||[]; renderLogs(); }catch(e){ $('logs').textContent='Could not load the log.'; } }
+function renderLogs(){
+  const q=$('log_filter').value.trim().toLowerCase(), el=$('logs');
+  const rows=q?S.logs.filter(l=>l.toLowerCase().includes(q)):S.logs;
+  el.textContent = rows.length ? rows.join('\n') : (q?'No lines match that filter.':'Nothing logged yet. Lines appear here once auto-rejoin runs.');
+  el.scrollTop=el.scrollHeight;
+}
+$('log_filter').oninput=renderLogs;
+
+refresh(); loadSettings();
+setInterval(refresh, 3000);
+setInterval(()=>{ if($('p_logs').classList.contains('on')) loadLogs(); }, 5000);
+</script>
+</body>
+</html>
