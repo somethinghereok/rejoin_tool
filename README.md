@@ -64,10 +64,10 @@ RJ_TARGET=2753915549 RJ_LAN=1 . <(curl -sL https://raw.githubusercontent.com/som
 | Page | What you can do |
 |---|---|
 | Home | Start, stop or restart auto-rejoin. See every clone, its account and status. Rejoin, switch account, or turn a clone on or off. |
-| Accounts | Paste cookies. Check them all and remove dead ones. See done, dead and sorted counts. |
-| Game | Set the game or VIP link for all clones or one. Edit profile timers. Blox Fruits switch rules. |
+| Accounts | Paste cookies. Check them all and remove dead ones. See waiting, done, dead and sorted counts. |
+| Game | Set the game or VIP link for all clones or one. Edit profile timers. |
 | Settings | General options, Discord webhooks, start on boot. |
-| Tools | Scan for clones, arrange windows, screenshot, free RAM, tune a cloud phone. |
+| Device | Scan for clones, arrange windows, screenshot, free RAM, tune a cloud phone. |
 | Logs | Live log with a filter. |
 
 When you press Start, the panel keeps auto-rejoin running, and restarts it after a crash or reboot. Press Stop to turn that off.
