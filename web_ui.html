@@ -37,7 +37,31 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .linkbtn{border:0;background:none;color:var(--muted);padding:8px 6px;text-align:left;min-height:44px;border-radius:8px}
 .linkbtn:hover{color:var(--text);background:var(--bg)}
 
-main{margin-left:220px;min-width:0;padding:28px 32px 40px;max-width:1120px}
+main{margin-left:220px;min-width:0;padding:28px 32px 40px;max-width:1400px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.cols>*,.grid2>*{min-width:0}
+.cols,.grid2{margin-bottom:16px}
+.cols .box,.grid2 .box{margin-bottom:0}
+.cols>div>.box+.box{margin-top:16px}
+.rail{display:flex;flex-direction:column;gap:16px}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mini b{display:block;font-size:22px}
+.mini span{font-size:12.5px;color:var(--muted)}
+.activity{list-style:none;margin:0 0 6px;padding:0;font-size:13px}
+.activity li{padding:7px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.activity li:first-child{border-top:0;padding-top:0}
+.activity time{display:block;color:var(--muted);font-size:12px}
+.sorted{list-style:none;margin:0;padding:0;font-size:14px}
+.sorted li{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)}
+.sorted li:first-child{border-top:0;padding-top:0}
+.meter-row{display:flex;justify-content:space-between;font-size:13.5px;margin:10px 0 6px}
+.meter-row:first-of-type{margin-top:0}
+.meter-row span{color:var(--muted)}
+.meter{height:8px;border-radius:4px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--accent)}
+.meter.hi i{background:var(--warn)}
+@media (max-width:1100px){.cols,.grid2{grid-template-columns:minmax(0,1fr)}}
 .page{display:none}.page.on{display:block}
 h1{font-size:22px;margin:0 0 18px;font-weight:700}
 h2{font-size:15px;margin:0 0 12px;font-weight:650}
@@ -99,7 +123,7 @@ summary:hover{color:var(--text)}
 .counts span{font-size:13px;color:var(--muted)}
 
 .logs{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;height:60vh;overflow:auto;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-.shot{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);margin-top:14px;display:none}
+.shot{width:100%;max-width:360px;height:auto;border-radius:8px;border:1px solid var(--line);margin-top:14px;display:none}
 
 .banner{display:none;background:var(--surface);border:1px solid var(--err);color:var(--err);border-radius:var(--radius);padding:12px 16px;margin-bottom:16px}
 #toast{position:fixed;right:20px;bottom:20px;background:var(--text);color:var(--bg);padding:11px 16px;border-radius:8px;display:none;z-index:9;max-width:calc(100vw - 40px)}
@@ -148,6 +172,8 @@ summary:hover{color:var(--text)}
 
     <section class="page on" id="p_home" aria-labelledby="h_home">
       <h1 id="h_home">Home</h1>
+      <div class="cols">
+      <div>
       <div class="box hero">
         <span class="light" id="mon_light" aria-hidden="true"></span>
         <div class="state">
@@ -164,30 +190,64 @@ summary:hover{color:var(--text)}
         </div>
         <ul class="clones" id="clones"><li class="empty">Loading clones...</li></ul>
       </div>
-      <div class="foot" id="sys_line">&nbsp;</div>
+      </div>
+      <aside class="rail" aria-label="Summary">
+        <div class="box">
+          <h2>Accounts</h2>
+          <div class="mini">
+            <div><b id="h_queue">-</b><span>Waiting</span></div>
+            <div><b id="h_done">-</b><span>Finished</span></div>
+            <div><b id="h_dead">-</b><span>Dead</span></div>
+          </div>
+          <button class="btn full" style="margin-top:12px" type="button" id="btn_goto_acc">Add accounts</button>
+        </div>
+        <div class="box">
+          <h2>Recent activity</h2>
+          <ol class="activity" id="activity"><li class="muted small">Loading...</li></ol>
+          <button class="linkbtn" type="button" id="btn_goto_logs">Open full log</button>
+        </div>
+        <div class="box">
+          <h2>Phone</h2>
+          <div class="meter-row"><span>CPU</span><b id="cpu_txt">-</b></div>
+          <div class="meter" role="meter" aria-label="CPU use" aria-valuemin="0" aria-valuemax="100" id="cpu_m"><i></i></div>
+          <div class="meter-row"><span>RAM</span><b id="ram_txt">-</b></div>
+          <div class="meter" role="meter" aria-label="RAM use" aria-valuemin="0" aria-valuemax="100" id="ram_m"><i></i></div>
+        </div>
+      </aside>
+      </div>
     </section>
 
     <section class="page" id="p_accounts" aria-labelledby="h_acc">
       <h1 id="h_acc">Accounts</h1>
-      <div class="box">
-        <div class="counts">
-          <div><b id="a_queue">-</b><span>Waiting to be used</span></div>
-          <div><b id="a_done">-</b><span>Finished</span></div>
-          <div><b id="a_dead">-</b><span>Dead</span></div>
+      <div class="cols">
+        <div class="box">
+          <label class="f" for="ck_box">Add accounts<span class="hint">One per line: the .ROBLOSECURITY cookie, or user:pass:cookie.</span></label>
+          <textarea id="ck_box" placeholder="Paste cookies here" style="min-height:220px"></textarea>
+          <div class="row" style="margin-top:12px">
+            <button class="btn primary" id="btn_add" type="button">Add accounts</button>
+            <button class="btn" id="btn_check" type="button">Remove dead accounts</button>
+          </div>
         </div>
-      </div>
-      <div class="box">
-        <label class="f" for="ck_box">Add accounts<span class="hint">One per line: the .ROBLOSECURITY cookie, or user:pass:cookie.</span></label>
-        <textarea id="ck_box" placeholder="Paste cookies here"></textarea>
-        <div class="row" style="margin-top:12px">
-          <button class="btn primary" id="btn_add" type="button">Add accounts</button>
-          <button class="btn" id="btn_check" type="button">Remove dead accounts</button>
-        </div>
+        <aside class="rail" aria-label="Account totals">
+          <div class="box">
+            <h2>Totals</h2>
+            <div class="mini">
+              <div><b id="a_queue">-</b><span>Waiting</span></div>
+              <div><b id="a_done">-</b><span>Finished</span></div>
+              <div><b id="a_dead">-</b><span>Dead</span></div>
+            </div>
+          </div>
+          <div class="box">
+            <h2>Sorted after checks</h2>
+            <ul class="sorted" id="sorted"><li class="muted small">Loading...</li></ul>
+          </div>
+        </aside>
       </div>
     </section>
 
     <section class="page" id="p_game" aria-labelledby="h_game">
       <h1 id="h_game">Game</h1>
+      <div class="grid2">
       <div class="box">
         <label class="f" for="link_box">Game ID or VIP link<span class="hint">For example 2753915549, or a roblox.com share link.</span></label>
         <input type="text" id="link_box" placeholder="Game ID or link">
@@ -203,22 +263,14 @@ summary:hover{color:var(--text)}
         <details><summary>More timing options</summary><div id="prof_more"></div></details>
         <button class="btn primary full" style="margin-top:14px" id="btn_prof" type="button">Save timing</button>
       </div>
-      <div class="box" id="bf_box" style="display:none">
-        <h2>Blox Fruits: move to the next account when</h2>
-        <div class="row">
-          <div style="flex:1 1 140px"><label class="f" for="bf_level">Level reaches</label><input type="number" min="0" id="bf_level"></div>
-          <div style="flex:1 1 140px"><label class="f" for="bf_beli">Beli reaches</label><input type="number" min="0" id="bf_beli"></div>
-          <div style="flex:1 1 140px"><label class="f" for="bf_frag">Fragments reach</label><input type="number" min="0" id="bf_frag"></div>
-          <div style="flex:1 1 140px"><label class="f" for="bf_race">Race or version</label><input type="text" id="bf_race" placeholder="0, 4 or Cyborg V4"></div>
-        </div>
-        <details><summary>Required items</summary><div id="bf_checks"></div></details>
-        <button class="btn primary full" style="margin-top:14px" id="btn_bf" type="button">Save Blox Fruits rules</button>
       </div>
     </section>
 
     <section class="page" id="p_settings" aria-labelledby="h_set">
       <h1 id="h_set">Settings</h1>
+      <div class="grid2">
       <div class="box">
+        <h2>General</h2>
         <div id="cfg_main"></div>
         <details><summary>More options</summary><div id="cfg_more"></div></details>
       </div>
@@ -227,6 +279,7 @@ summary:hover{color:var(--text)}
         <div id="cfg_discord"></div>
         <details><summary>More Discord options</summary><div id="cfg_discord_more"></div></details>
         <button class="btn full" style="margin-top:12px" id="btn_wh" type="button">Send a test message</button>
+      </div>
       </div>
       <button class="btn primary full" id="btn_save_cfg" type="button">Save settings</button>
       <div class="box" style="margin-top:16px">
@@ -237,6 +290,7 @@ summary:hover{color:var(--text)}
 
     <section class="page" id="p_tools" aria-labelledby="h_tools">
       <h1 id="h_tools">Device</h1>
+      <div class="grid2">
       <div class="box">
         <h2>Find clones</h2>
         <p class="muted small" style="margin:0 0 12px">Adds new Roblox apps, removes uninstalled ones, and copies the check script to your executor.</p>
@@ -257,6 +311,7 @@ summary:hover{color:var(--text)}
         </select>
         <div class="switch" style="margin-top:12px"><label class="lbl" for="autosort_sw">Keep windows arranged</label><input type="checkbox" role="switch" id="autosort_sw"></div>
         <button class="btn" id="btn_arrange" type="button">Arrange now</button>
+      </div>
       </div>
       <div class="box">
         <h2>Phone</h2>
@@ -316,7 +371,6 @@ const CFG_MORE = {
   error_264_action:['When an account is already in use (error 264)','cooldown waits, rotate switches account.'],
   auto_dismiss_anr:['Close "App not responding" pop-ups',''],
   change_acc_cus:['Switch account when the game script says it is done',''],
-  change_acc_bf:['Blox Fruits account rules','Shows the rules on the Game page.'],
   kill_all_on_crash:['Restart every clone when one crashes',''],
   auto_block_accounts:['Block my accounts from each other','Keeps clones out of the same server.'],
   server_hop_on_disconnect:['Join a different server after a disconnect','Can send your cookie to roproxy.com, a third-party proxy.'],
@@ -343,9 +397,9 @@ const PROF_MORE = {
   fps_cap:['FPS limit','0 means no limit.'],
   max_ram_mb:['Restart a clone above N MB of RAM','0 turns this off.'],
 };
-const BF_ITEMS = {god_human:'Godhuman',sanguine_art:'Sanguine Art',cursed_dual_katana:'Cursed Dual Katana',true_triple_katana:'True Triple Katana',shark_anchor:'Shark Anchor',skull_guitar:'Skull Guitar',mirror_fractal:'Mirror Fractal',valkyrie_helm:'Valkyrie Helm',pull_level:'Lever pulled'};
+const SORTED = {'acc_ok':'Good, finished','dead':'Dead','banned':'Banned','deleted':'Deleted','captcha':'Captcha','captcha-lock':'Captcha locked','faceid':'Face ID needed','warning':'Warned'};
 
-let S = {status:null, settings:null, alive:false, logs:[], bfInit:false, layout:{mode:'left_to_right', on:true}};
+let S = {status:null, settings:null, alive:false, logs:[], layout:{mode:'left_to_right', on:true}};
 
 const ERRORS = {
   webhook_not_configured:'Add a webhook URL in Settings first.',
@@ -460,8 +514,13 @@ async function refresh(){
     $('btn_rejoin_all').disabled = !S.alive;
 
     renderClones(list);
-    $('sys_line').textContent = `Phone: CPU ${Math.round(s.cpu_pct||0)}%, RAM ${Math.round(s.ram_used_mb||0)} of ${Math.round(s.ram_total_mb||0)} MB`;
-    $('a_queue').textContent=c.queue??0; $('a_done').textContent=c.done??0; $('a_dead').textContent=c.dead??0;
+    const cpu=Math.round(s.cpu_pct||0), ram=Math.round(s.ram_pct||0);
+    $('cpu_txt').textContent=cpu+'%';
+    $('ram_txt').textContent=`${Math.round(s.ram_used_mb||0)} of ${Math.round(s.ram_total_mb||0)} MB`;
+    for(const [id,v] of [['cpu_m',cpu],['ram_m',ram]]){ const m=$(id); m.setAttribute('aria-valuenow',v); m.classList.toggle('hi',v>=85); m.firstElementChild.style.width=Math.min(100,v)+'%'; }
+    for(const p of ['a_','h_']){ $(p+'queue').textContent=c.queue??0; $(p+'done').textContent=c.done??0; $(p+'dead').textContent=c.dead??0; }
+    const sorted=Object.entries(d.switched||{}).filter(([,v])=>v>0);
+    $('sorted').innerHTML = sorted.length ? sorted.map(([k,v])=>`<li><span>${esc(SORTED[k]||k)}</span><b>${v}</b></li>`).join('') : '<li class="muted small">Nothing sorted yet. Accounts land here after they finish or fail a check.</li>';
 
     const sel=$('link_inst'), prev=sel.value||'all';
     sel.innerHTML='<option value="all">All clones</option>'+list.map(i=>`<option value="${esc(i.name)}">${esc(i.name)}</option>`).join('');
@@ -469,11 +528,6 @@ async function refresh(){
 
     if(typeof cs.sort_tabs==='boolean'){ S.layout={on:cs.sort_tabs, mode:cs.tiny_sort_tabs?'tiny':(cs.sort_tabs_mode||'left_to_right')}; $('layout_sel').value=S.layout.mode; $('autosort_sw').checked=S.layout.on; }
 
-    if(!S.bfInit && d.change_config){
-      S.bfInit=true; const cc=d.change_config;
-      $('bf_level').value=cc.level||0; $('bf_beli').value=cc.beli||0; $('bf_frag').value=cc.fragment||0; $('bf_race').value=cc.race_ver??'';
-      $('bf_checks').innerHTML=Object.entries(BF_ITEMS).map(([k,v])=>`<div class="switch"><label class="lbl" for="bf_${k}">${v}</label><input type="checkbox" role="switch" id="bf_${k}" ${cc[k]?'checked':''}></div>`).join('');
-    }
   }catch(e){
     if(e.message!=='auth'){ $('offline').style.display='block'; $('mon_title').textContent='Not connected'; $('mon_light').className='light err'; $('btn_main').disabled=true; }
   }
@@ -504,7 +558,6 @@ async function loadSettings(){
     $('cfg_discord_more').innerHTML=fields('c_',CFG_DISCORD_MORE,k,v);
     $('boot_sw').checked = d.boot_mode==='panel';
     $('boot_hint').textContent = d.boot_mode==='run' ? 'Right now the phone starts auto-rejoin directly. Turn this on to open the panel instead.' : 'Needs the Termux:Boot app, opened once.';
-    $('bf_box').style.display = v.change_acc_bf ? '' : 'none';
     const opts=d.profiles.map(p=>`<option>${esc(p)}</option>`).join('');
     for(const id of ['prof_sel','scan_prof']){
       const el=$(id), prev=el.value; el.innerHTML=opts;
@@ -548,13 +601,6 @@ $('btn_check').onclick = e => busy(e.target,'Checking accounts...',async()=>{
 $('btn_link').onclick = e => busy(e.target,'Saving...',async()=>{
   try{ const d=await api('/api/links',{instance:$('link_inst').value,target:$('link_box').value.trim()}); toast(d.ok?`Game saved for ${d.updated} clone${d.updated===1?'':'s'}`:'Did not work'); refresh(); }catch(e){}
 });
-$('btn_bf').onclick = e => busy(e.target,'Saving...',async()=>{
-  const race=$('bf_race').value.trim();
-  const body={level:+$('bf_level').value||0,beli:+$('bf_beli').value||0,fragment:+$('bf_frag').value||0,race_ver:/^\d+$/.test(race)?+race:race};
-  for(const k of Object.keys(BF_ITEMS)){ const el=$('bf_'+k); if(el) body[k]=el.checked; }
-  try{ const d=await api('/api/change-config',body); toast(d.ok?'Blox Fruits rules saved':'Did not work'); }catch(e){}
-});
-
 async function scan(btn){
   return busy(btn,'Searching...',async()=>{
     const extra = S.settings ? {profile:$('scan_prof').value, target:$('scan_target').value.trim()} : {};
@@ -579,7 +625,19 @@ $('btn_shot').onclick = e => busy(e.target,'Loading...',async()=>{
   }catch(e){ toast('Screen not available'); }
 });
 
-async function loadLogs(){ try{ const d=await api('/api/logs'); S.logs=d.lines||[]; renderLogs(); }catch(e){ $('logs').textContent='Could not load the log.'; } }
+async function loadLogs(){
+  try{ const d=await api('/api/logs'); S.logs=d.lines||[]; renderLogs(); renderActivity(); }
+  catch(e){ $('logs').textContent='Could not load the log.'; $('activity').innerHTML='<li class="muted small">Could not load recent activity.</li>'; }
+}
+function renderActivity(){
+  const rows=S.logs.slice(-6).reverse().map(l=>{
+    const m=l.match(/^(?:\d{4}-\d{2}-\d{2} )?(\d{2}:\d{2}):\d{2}\s+(.*)$/);
+    return m?`<li><time>${esc(m[1])}</time>${esc(m[2])}</li>`:`<li>${esc(l)}</li>`;
+  });
+  $('activity').innerHTML = rows.length ? rows.join('') : '<li class="muted small">Nothing yet. Events show up here once auto-rejoin runs.</li>';
+}
+$('btn_goto_logs').onclick=()=>openPage('logs');
+$('btn_goto_acc').onclick=()=>{ openPage('accounts'); $('ck_box').focus(); };
 function renderLogs(){
   const q=$('log_filter').value.trim().toLowerCase(), el=$('logs');
   const rows=q?S.logs.filter(l=>l.toLowerCase().includes(q)):S.logs;
@@ -588,9 +646,9 @@ function renderLogs(){
 }
 $('log_filter').oninput=renderLogs;
 
-refresh(); loadSettings();
+refresh(); loadSettings(); loadLogs();
 setInterval(refresh, 3000);
-setInterval(()=>{ if($('p_logs').classList.contains('on')) loadLogs(); }, 5000);
+setInterval(()=>{ if($('p_logs').classList.contains('on') || $('p_home').classList.contains('on')) loadLogs(); }, 5000);
 </script>
 </body>
 </html>
