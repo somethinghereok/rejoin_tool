@@ -85,6 +85,25 @@ from sysutils import (
     toggle_autoexec_script,
 )
 from web_panel import WebPanelServer
+from control import (
+    BOOT_SCRIPT,
+    LAUNCHER,
+    PKILL_PATTERN,
+    ROOT_ENV,
+    TERMUX_HOME,
+    TERMUX_PREFIX,
+    boot_mode,
+    build_boot_script,
+    ensure_web_token,
+    lan_ip,
+    monitor_running,
+    quick_setup_core,
+    remove_boot_script,
+    root_command,
+    start_monitor,
+    stop_monitor,
+    write_boot_script,
+)
 
 console = Console()
 
@@ -668,6 +687,143 @@ def cmd_web(args):
     return 0
 
 
+def _panel_ping(port, timeout=1.0):
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{int(port)}/api/ping", timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8")).get("app") == "rejoin_tool"
+    except Exception:
+        return False
+
+
+def _is_loopback(host):
+    return str(host).strip() in ("127.0.0.1", "localhost", "::1")
+
+
+def cmd_panel(args):
+    cfg = load_config()
+    host = getattr(args, "host", None) or cfg.get("web_host") or "127.0.0.1"
+    port = int(getattr(args, "port", None) or cfg.get("web_port") or 8787)
+    token = str(cfg.get("web_token") or "")
+    if not _is_loopback(host) and not token:
+        console.print("[red]Refusing to open the panel to the network without a password. Run: rejoin web-setup[/red]")
+        return 1
+    if _panel_ping(port):
+        console.print(f"[yellow]Web panel is already running on port {port}.[/yellow]")
+        return 0
+    srv = WebPanelServer(host=host, port=port, token=token, standalone_control=True)
+    try:
+        url = srv.start()
+    except OSError as e:
+        console.print(f"[red]Cannot open port {port}: {e}[/red]")
+        return 1
+    console.print(f"[green]Web panel running at[/green] [bold cyan]{url}[/bold cyan]")
+
+    stop_flag = {"stop": False}
+
+    def _on_term(_sig, _frm):
+        stop_flag["stop"] = True
+
+    try:
+        signal.signal(signal.SIGTERM, _on_term)
+    except (ValueError, AttributeError):
+        pass
+
+    next_check = 0.0
+    backoff = 20.0
+    try:
+        while not stop_flag["stop"]:
+            time.sleep(1.0)
+            now = time.time()
+            if now < next_check:
+                continue
+            next_check = now + backoff
+            try:
+                want = bool(load_config().get("monitor_keep_running"))
+            except Exception:
+                continue
+            if want and not monitor_running()[0]:
+                res = start_monitor(wait=5.0)
+                backoff = 20.0 if res.get("ok") else min(300.0, backoff * 2)
+            else:
+                backoff = 20.0
+    except KeyboardInterrupt:
+        pass
+    srv.stop()
+    console.print("[yellow]Web panel stopped.[/yellow]")
+    return 0
+
+
+def cmd_web_setup(args):
+    if hasattr(os, "geteuid") and os.geteuid() != 0:
+        console.print("[red]Run this once as root:[/red]")
+        print(root_command("web-setup"))
+        return 1
+    cfg = load_config()
+    if getattr(args, "new_password", False):
+        cfg["web_token"] = ""
+    token = ensure_web_token(cfg)
+
+    if getattr(args, "lan", False):
+        lan = True
+    elif getattr(args, "local", False):
+        lan = False
+    else:
+        lan = Confirm.ask("Open the panel from other devices on the same Wi-Fi/network?", default=not _is_loopback(cfg.get("web_host") or "127.0.0.1"))
+    port = int(getattr(args, "port", None) or cfg.get("web_port") or 8787)
+    cfg["web_host"] = "0.0.0.0" if lan else "127.0.0.1"
+    cfg["web_port"] = port
+    cfg["web_enabled"] = False
+    cfg.setdefault("monitor_keep_running", False)
+    save_config(cfg)
+
+    console.print("[cyan]Scanning Roblox clones...[/cyan]")
+    qs = quick_setup_core(getattr(args, "profile", None) or "default", getattr(args, "target", None))
+    if qs.get("ok"):
+        console.print(f"[green]Found {len(qs['packages'])} clone(s), deployed {qs['deployed']} script file(s).[/green]")
+    else:
+        console.print(f"[yellow]Clone scan: {qs.get('error')}. You can rescan later from the web panel.[/yellow]")
+
+    if not getattr(args, "no_boot", False):
+        write_boot_script(command="panel")
+        console.print(f"[green]Start on boot: on[/green] [dim]({BOOT_SCRIPT}; open the Termux:Boot app once)[/dim]")
+
+    subprocess.run(["pkill", "-f", "main.py panel"], capture_output=True)
+    for _ in range(20):
+        if not _panel_ping(port, timeout=0.3):
+            break
+        time.sleep(0.25)
+    os.makedirs(LOGDIR, exist_ok=True)
+    with open(os.path.join(LOGDIR, "panel.log"), "a") as lf:
+        subprocess.Popen(
+            [sys.executable, os.path.join(BASE, "main.py"), "panel"],
+            stdin=subprocess.DEVNULL,
+            stdout=lf,
+            stderr=lf,
+            start_new_session=True,
+            close_fds=True,
+        )
+    up = False
+    for _ in range(30):
+        time.sleep(0.25)
+        if _panel_ping(port):
+            up = True
+            break
+    if not up:
+        console.print(f"[red]Panel did not start. See {os.path.join(LOGDIR, 'panel.log')}[/red]")
+        return 1
+
+    lines = [f"On this device:  http://127.0.0.1:{port}/?token={token}"]
+    if lan:
+        ip = lan_ip()
+        if ip:
+            lines.append(f"Other devices:   http://{ip}:{port}/?token={token}")
+    lines.append(f"Password:        {token}")
+    console.print(Panel("\n".join(lines), title="Web panel ready", border_style="green"), markup=False, highlight=False)
+    console.print("[dim]Everything else is in the web panel. Press Start there to begin auto-rejoin.[/dim]")
+    return 0
+
+
 def cmd_hub(args):
     cfg = load_config()
     store = Store()
@@ -966,37 +1122,21 @@ def cmd_daemon(args):
         if ping.get("ok"):
             console.print(f"[yellow]Tool treo ngầm đang chạy sẵn rồi (PID {ping['result'].get('pid')}).[/yellow]")
             return 0
-        run_cmd = [sys.executable, os.path.join(BASE, "main.py"), "run"]
-        if getattr(args, "profile", None):
-            run_cmd.extend(["--profile", args.profile])
-        if getattr(args, "target", None):
-            run_cmd.extend(["--target", args.target])
-        if getattr(args, "rejoin_min", None) is not None:
-            run_cmd.extend(["--rejoin-min", str(args.rejoin_min)])
-        if getattr(args, "web", False):
-            run_cmd.append("--web")
-        if getattr(args, "web_port", None):
-            run_cmd.extend(["--web-port", str(args.web_port)])
-        if getattr(args, "web_host", None):
-            run_cmd.extend(["--web-host", str(args.web_host)])
-        os.makedirs(LOGDIR, exist_ok=True)
-        log_path = os.path.join(LOGDIR, "daemon.log")
-        with open(log_path, "a") as lf:
-            proc = subprocess.Popen(
-                run_cmd,
-                stdin=subprocess.DEVNULL,
-                stdout=lf,
-                stderr=lf,
-                start_new_session=True,
-                close_fds=True,
-            )
-        for _ in range(15):
-            time.sleep(0.2)
-            p = ipc_request("ping", timeout=1.0)
-            if p.get("ok"):
-                console.print(f"[green]Đã bật treo ngầm 24/7 thành công (PID {proc.pid}).[/green]")
-                return 0
-        console.print(f"[yellow]Đã khởi động tiến trình chạy nền (PID {proc.pid}), xem chi tiết tại {log_path} nếu chưa kết nối.[/yellow]")
+        res = start_monitor(
+            profile=getattr(args, "profile", None),
+            target=getattr(args, "target", None),
+            rejoin_min=getattr(args, "rejoin_min", None),
+            web=getattr(args, "web", False),
+            web_port=getattr(args, "web_port", None),
+            web_host=getattr(args, "web_host", None),
+        )
+        if not res.get("ok"):
+            console.print(f"[red]{res.get('error')}[/red]")
+            return 1
+        if res.get("pending"):
+            console.print(f"[yellow]Đã khởi động tiến trình chạy nền (PID {res['pid']}), xem chi tiết tại {res['log']} nếu chưa kết nối.[/yellow]")
+        else:
+            console.print(f"[green]Đã bật treo ngầm 24/7 thành công (PID {res['pid']}).[/green]")
         return 0
 
     if args.action == "stop":
@@ -1077,47 +1217,18 @@ def cmd_daemon(args):
 
 
 def cmd_quick_setup(args):
-    cfg = load_config()
-    store = Store()
-    sync_installed_instances(cfg, store, auto_add=True, prune_uninstalled=True, persist=False)
-    pkgs = detect_packages(prefix=cfg.get("package_prefix", ""))
-    if not pkgs:
-        console.print("[red]Không tìm thấy app Roblox / Executor nào trên máy.[/red]")
-        return 1
     prof_name = getattr(args, "profile", None) or "default"
-    try:
-        prof = load_profile(prof_name)
-    except FileNotFoundError as e:
-        console.print(f"[red]Không tìm thấy cấu hình '{prof_name}': {e}[/red]")
+    res = quick_setup_core(prof_name, getattr(args, "target", None))
+    if not res.get("ok"):
+        if res.get("error") == "no_roblox_packages":
+            console.print("[red]Không tìm thấy app Roblox / Executor nào trên máy.[/red]")
+        else:
+            console.print(f"[red]Không tìm thấy cấu hình '{prof_name}'.[/red]")
         return 1
-
-    target = (getattr(args, "target", None) or "").strip()
-    by_pkg = {i["package"]: i for i in cfg["instances"] if i.get("package")}
-    for p in pkgs:
-        if p in by_pkg:
-            by_pkg[p]["profile"] = prof_name
-            if target:
-                by_pkg[p]["target"] = target
-            by_pkg[p]["enabled"] = True
-    save_config(cfg)
-    ipc_request("reload_config", timeout=1.5)
-
-    hub_dir = cfg.get("download_hub_dir") or DEFAULT_HUB_DIR
-    ensure_hub_dirs(hub_dir)
-    store.ensure_files()
-    hot_added = ingest_hot_cookies(store, hub_dir=hub_dir)
-    if hot_added:
-        console.print(f"[green]Đã tự nạp {hot_added} cookie từ Download/cookie.txt.[/green]")
-
-    extra_lua = None
-    if prof.get("lua"):
-        extra_lua = prof["lua"] if os.path.isabs(prof["lua"]) else os.path.join(PROFILES, "lua", prof["lua"])
-    dep = deploy_all_executors(
-        extra_lua_path=extra_lua,
-        packages=pkgs,
-        sync_shared=bool(cfg.get("sync_shared_scripts", True)),
-    )
-    console.print(f"[green]Cài đặt nhanh xong: {len(pkgs)} Tab Roblox, cấu hình='{prof_name}', đã chép {len(dep)} file Lua/Script.[/green]")
+    if res.get("cookies_added"):
+        console.print(f"[green]Đã tự nạp {res['cookies_added']} cookie từ Download/cookie.txt.[/green]")
+    console.print(f"[green]Cài đặt nhanh xong: {len(res['packages'])} Tab Roblox, cấu hình='{prof_name}', đã chép {res['deployed']} file Lua/Script.[/green]")
+    cfg = load_config()
     if getattr(args, "start", False):
         return cmd_run(argparse.Namespace(instance=None, profile=None, target=None, rejoin_min=None, dry_run=False, dashboard=True, web=bool(cfg.get("web_enabled")), web_port=None, web_host=None))
     console.print("[dim]Xem lệnh chạy nhanh / Tự mở khi bật máy / Dừng tool: rejoin commands[/dim]")
@@ -1212,21 +1323,7 @@ def cmd_webhook_test(args):
             os.remove(img)
 
 
-TERMUX_PREFIX = "/data/data/com.termux/files/usr"
-TERMUX_HOME = "/data/data/com.termux/files/home"
-BOOT_SCRIPT = os.path.join(TERMUX_HOME, ".termux", "boot", "rejoin_boot.sh")
-LAUNCHER = os.path.join(BASE, "rejoin")
-PKILL_PATTERN = os.path.join(BASE, "[m]ain.py")
-ROOT_ENV = (
-    f"export PATH=\\$PATH:{TERMUX_PREFIX}/bin && export TERM=xterm-256color && "
-    f"export TMPDIR={TERMUX_PREFIX}/tmp && export LD_LIBRARY_PATH={TERMUX_PREFIX}/lib"
-)
 SETUP_URL_PLACEHOLDER = "https://raw.githubusercontent.com/YOUR_USER/rejoin_tool/main/setup.sh"
-
-
-def root_command(run_args=""):
-    tail = f" {run_args}" if run_args else ""
-    return f'su -c "{ROOT_ENV} && {LAUNCHER}{tail}"'
 
 
 def stop_command():
@@ -1252,21 +1349,6 @@ def detect_setup_url():
     return SETUP_URL_PLACEHOLDER
 
 
-def build_boot_script(run_args=""):
-    log_file = shlex.quote(os.path.join(BASE, "logs", "boot.log"))
-    tail = f" {run_args}" if run_args else ""
-    return (
-        "#!/data/data/com.termux/files/usr/bin/bash\n"
-        "command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock\n"
-        "sleep 15\n"
-        "if su -c true >/dev/null 2>&1; then\n"
-        f"    {root_command('run' + tail)} >> {log_file} 2>&1\n"
-        "else\n"
-        f"    {shlex.quote(LAUNCHER)} run{tail} >> {log_file} 2>&1\n"
-        "fi\n"
-    )
-
-
 def cmd_commands(_args=None):
     setup_url = detect_setup_url()
     boot_dir = os.path.dirname(BOOT_SCRIPT)
@@ -1280,6 +1362,7 @@ def cmd_commands(_args=None):
     )
     blocks = [
         ("Setup (cài / cập nhật 1 lệnh)", f". <(curl -sL {setup_url})"),
+        ("Web setup (run once as root, then use the browser)", root_command("web-setup")),
         ("Run tool — menu (all cloud with root)", root_command()),
         ("Run tool — headless auto-rejoin (root)", root_command("run")),
         ("For termux boot (tự tạo script)", "rejoin boot enable"),
@@ -1301,7 +1384,6 @@ def cmd_commands(_args=None):
 
 def cmd_boot(args):
     if args.action == "enable":
-        os.makedirs(os.path.dirname(BOOT_SCRIPT), exist_ok=True)
         run_args = []
         if getattr(args, "profile", None):
             run_args.extend(["--profile", shlex.quote(args.profile)])
@@ -1309,18 +1391,14 @@ def cmd_boot(args):
             run_args.extend(["--target", shlex.quote(args.target)])
         if getattr(args, "rejoin_min", None) is not None:
             run_args.extend(["--rejoin-min", str(args.rejoin_min)])
-        os.makedirs(os.path.join(BASE, "logs"), exist_ok=True)
-        with open(BOOT_SCRIPT, "w") as f:
-            f.write(build_boot_script(" ".join(run_args)))
-        os.chmod(BOOT_SCRIPT, 0o700)
+        write_boot_script(" ".join(run_args))
         console.print(f"[green]Enabled Termux:Boot auto-start (root mode):[/green] {BOOT_SCRIPT}")
         console.print(f"[dim]Stop: rejoin boot stop   hoặc   {stop_command()}[/dim]", markup=False, highlight=False)
         console.print("[dim]Note: Install & open the Termux:Boot app once so Android allows boot execution.[/dim]")
         return 0
 
     if args.action == "disable":
-        if os.path.exists(BOOT_SCRIPT):
-            os.remove(BOOT_SCRIPT)
+        if remove_boot_script():
             console.print(f"[yellow]Removed boot script:[/yellow] {BOOT_SCRIPT}")
         else:
             console.print("[dim]Boot script is not enabled.[/dim]")
@@ -2196,6 +2274,19 @@ def build_parser():
     pweb.add_argument("--port", type=int, help="Port number (default 8787)")
     pweb.add_argument("--token", help="Optional Bearer API token")
 
+    ppan = sub.add_parser("panel", help="Run the web control panel and keep the monitor running when switched on")
+    ppan.add_argument("--host", help="Bind host (default from config)")
+    ppan.add_argument("--port", type=int, help="Port (default from config)")
+
+    pws = sub.add_parser("web-setup", help="One-time root setup: password, clone scan, start on boot, launch web panel")
+    pws.add_argument("--lan", action="store_true", help="Allow other devices on the network to open the panel")
+    pws.add_argument("--local", action="store_true", help="Only this device can open the panel")
+    pws.add_argument("--port", type=int, help="Panel port (default 8787)")
+    pws.add_argument("--profile", "-p", help="Profile for detected clones (default: default)")
+    pws.add_argument("--target", "-t", help="Game ID or VIP link for detected clones")
+    pws.add_argument("--no-boot", action="store_true", help="Do not start the panel on boot")
+    pws.add_argument("--new-password", action="store_true", help="Generate a new panel password")
+
     phub = sub.add_parser("hub", help="Manage /storage/emulated/0/Download hot-folder & Shouko import")
     phub.add_argument("action", choices=["sync", "import-shouko", "status"])
 
@@ -2330,6 +2421,10 @@ def main():
         return cmd_logs(args)
     if args.cmd == "web":
         return cmd_web(args)
+    if args.cmd == "panel":
+        return cmd_panel(args)
+    if args.cmd == "web-setup":
+        return cmd_web_setup(args)
     if args.cmd == "hub":
         return cmd_hub(args)
     if args.cmd == "change-config":

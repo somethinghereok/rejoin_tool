@@ -11,7 +11,7 @@ Runs in Termux. Pure Python, no compiled parts, no license server.
 - **Freeze and crash recovery:** closes "App not responding" dialogs and restarts the clone. Clears cache on error 268.
 - **Account rotation:** takes the next cookie from the queue when an account is done or dies.
 - **Cookie checker:** sorts cookies into ok, expired, banned, deleted, warning, captcha and Face ID.
-- **Web panel** on `127.0.0.1:8787` with token login: status, CPU/RAM, rejoin, rotate, stop, paste cookies.
+- **Web panel** on port 8787: set up once in Termux, then control everything from a browser on the phone or your PC.
 - **Drop folder:** put cookies in `/storage/emulated/0/Download/cookie.txt` and the tool picks them up.
 - **Cloud phone tuning:** turns off animations, exempts clones from battery saving, caps FPS and lowers graphics.
 - **Discord webhooks** for status, account changes and errors (optional).
@@ -33,9 +33,15 @@ Open Termux as a normal user (do not type `su`) and run:
 . <(curl -sL https://raw.githubusercontent.com/somethinghereok/rejoin_tool/main/setup.sh)
 ```
 
-Allow storage access when Android asks, and allow root when Magisk asks.
+Allow storage access when Android asks, and allow root when Magisk asks. Setup asks whether other devices on your Wi-Fi may open the panel, then prints a link like this:
 
-Setup installs Python, git and the `requests` and `rich` packages, clones this repo to `~/rejoin_tool`, adds the `rejoin` command, and finds your Roblox clones.
+```
+On this device:  http://127.0.0.1:8787/?token=Ab3dE...
+Other devices:   http://192.168.1.20:8787/?token=Ab3dE...
+Password:        Ab3dE...
+```
+
+Open the link in a browser. That's the last Termux step: everything else is in the web panel.
 
 Options go before the `.`:
 
@@ -43,45 +49,44 @@ Options go before the `.`:
 |---|---|
 | `RJ_TARGET=2753915549` | Game ID or VIP link to set on every clone |
 | `RJ_PROFILE=blox_fruits` | Profile to use (default: `default`) |
+| `RJ_LAN=1` | Let other devices on the network open the panel, without asking |
 | `SKIP_UPGRADE=1` | Skip `pkg upgrade` |
 | `SKIP_STORAGE=1` | Skip the storage permission prompt |
 
 Example:
 
 ```bash
-RJ_TARGET=2753915549 SKIP_UPGRADE=1 . <(curl -sL https://raw.githubusercontent.com/somethinghereok/rejoin_tool/main/setup.sh)
+RJ_TARGET=2753915549 RJ_LAN=1 . <(curl -sL https://raw.githubusercontent.com/somethinghereok/rejoin_tool/main/setup.sh)
 ```
 
-## Quick start
+## Web panel
 
-1. Add accounts:
+| Page | What you can do |
+|---|---|
+| Home | Start, stop or restart auto-rejoin. See every clone, its account and status. Rejoin, switch account, or turn a clone on or off. |
+| Accounts | Paste cookies. Check them all and remove dead ones. See done, dead and sorted counts. |
+| Game | Set the game or VIP link for all clones or one. Edit profile timers. Blox Fruits switch rules. |
+| Settings | General options, Discord webhooks, start on boot. |
+| Tools | Scan for clones, arrange windows, screenshot, free RAM, tune a cloud phone. |
+| Logs | Live log with a filter. |
 
-   ```bash
-   rejoin cookies add -f /sdcard/Download/cookie.txt
-   rejoin cookies validate --clean
-   ```
+When you press Start, the panel keeps auto-rejoin running, and restarts it after a crash or reboot. Press Stop to turn that off.
 
-2. Start the tool as root. This opens the menu:
+The panel starts on boot through [Termux:Boot](https://f-droid.org/packages/com.termux.boot/). Open that app once after installing it.
 
-   ```bash
-   su -c "export PATH=\$PATH:/data/data/com.termux/files/usr/bin && export TERM=xterm-256color && export TMPDIR=/data/data/com.termux/files/usr/tmp && export LD_LIBRARY_PATH=/data/data/com.termux/files/usr/lib && /data/data/com.termux/files/home/rejoin_tool/rejoin"
-   ```
+Forgot the link or password? Run the web setup again. Get a new password with `--new-password`:
 
-   To skip the menu and start rejoining, add `run --dashboard` after `rejoin` inside the quotes. Add `--web` to also start the web panel.
-
-3. Optional, start on boot:
-
-   ```bash
-   rejoin boot enable
-   ```
-
-Run `rejoin commands` to print these commands again.
+```bash
+su -c "export PATH=\$PATH:/data/data/com.termux/files/usr/bin && /data/data/com.termux/files/home/rejoin_tool/rejoin web-setup --new-password"
+```
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `rejoin` | Interactive menu |
+| `rejoin web-setup` | One-time setup for the web panel (as root) |
+| `rejoin panel` | Run the web panel in the foreground |
+| `rejoin` | Interactive terminal menu |
 | `rejoin run [--dashboard] [--web]` | Start monitoring and rejoining |
 | `rejoin daemon start\|stop\|status\|attach` | Run in the background |
 | `rejoin quick-setup <game>` | Find clones, set the game, deploy Lua scripts |
@@ -102,7 +107,7 @@ Run `rejoin commands` to print these commands again.
 | `rejoin webhook-test` | Send a test Discord message |
 | `rejoin boot enable\|disable\|status` | Start on boot |
 
-Add `--help` to any command for its options.
+You don't need these if you use the web panel. Add `--help` to any command for its options.
 
 ## Profiles
 
@@ -123,9 +128,10 @@ Profiles in `profiles/` set the game, timers and rotation rules:
 
 ## Stop
 
+Press Stop in the web panel. To stop the panel too:
+
 ```bash
 su -c "pkill -f '/data/data/com.termux/files/home/rejoin_tool/[m]ain.py'"
-rejoin boot disable
 ```
 
 ## Update
@@ -148,7 +154,7 @@ git -C ~/rejoin_tool pull
 
 - Cookies are full logins. Keep `config.json` and your cookie files private.
 - If a Roblox API call fails, the tool retries through `roproxy.com`, a third-party proxy, and sends the cookie with it. Leave `server_hop_on_disconnect` off to reduce how often this happens.
-- The web panel only listens on `127.0.0.1`. Do not expose it to the internet.
+- The panel always needs its password. With network access on, anyone on your Wi-Fi who has the link can control the tool. Never forward the port to the internet.
 
 ## Disclaimer
 

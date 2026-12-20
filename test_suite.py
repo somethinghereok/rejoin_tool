@@ -881,7 +881,7 @@ def test_web_panel_rest_api_and_auth():
             with urllib.request.urlopen(url + "/", timeout=3) as resp:
                 assert resp.status == 200
                 html = resp.read().decode("utf-8")
-                assert "Rejoin Tool v4.0 Ultra" in html
+                assert "<title>Rejoin Tool</title>" in html
 
             req = urllib.request.Request(url + "/api/status", headers={"Authorization": "Bearer secret_tok_42"})
             with urllib.request.urlopen(req, timeout=3) as resp:

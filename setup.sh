@@ -66,22 +66,20 @@ exec "$INSTALL_DIR/rejoin" "\$@"
 EOF
     chmod 755 "$BIN/rejoin"
 
-    echo "[*] Quét clone Roblox, deploy Autoexecute heartbeat..."
-    if su -c true >/dev/null 2>&1; then
-        if [ -n "$RJ_TARGET" ]; then
-            "$BIN/rejoin" quick-setup "$RJ_TARGET" --profile "${RJ_PROFILE:-default}" || true
-        else
-            "$BIN/rejoin" quick-setup --profile "${RJ_PROFILE:-default}" || true
-        fi
-    else
-        echo "[!] Chưa có quyền root (su) — bỏ qua bước quét clone. Cấp root cho Termux rồi chạy: rejoin quick-setup <PlaceID>"
-    fi
-
     stty echo 2>/dev/null
     stty sane 2>/dev/null
     echo ""
-    echo "[+] Cài đặt xong! Các lệnh copy-paste:"
-    "$BIN/rejoin" commands 2>/dev/null || true
+    if su -c true >/dev/null 2>&1; then
+        local ws_args="--profile $(printf '%q' "${RJ_PROFILE:-default}")"
+        [ -n "$RJ_TARGET" ] && ws_args="$ws_args --target $(printf '%q' "$RJ_TARGET")"
+        [ -n "$RJ_LAN" ] && ws_args="$ws_args --lan"
+        su -c "export PATH=\$PATH:$TERMUX_PREFIX/bin && export TERM=xterm-256color && export TMPDIR=$TERMUX_PREFIX/tmp && export LD_LIBRARY_PATH=$TERMUX_PREFIX/lib && $INSTALL_DIR/rejoin web-setup $ws_args" \
+            || echo "[!] Web setup failed. Run it again with: rejoin commands"
+    else
+        echo "[!] No root (su). Grant root to Termux in Magisk, then run the 'Web setup' command from: rejoin commands"
+    fi
+    echo ""
+    echo "[+] Done. Open the link above in a browser to control everything."
 }
 
 _rj_setup
