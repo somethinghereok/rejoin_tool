@@ -95,7 +95,7 @@ from control import (
     boot_mode,
     build_boot_script,
     ensure_web_token,
-    lan_ip,
+    lan_ips,
     monitor_running,
     quick_setup_core,
     remove_boot_script,
@@ -815,9 +815,9 @@ def cmd_web_setup(args):
 
     lines = [f"On this device:  http://127.0.0.1:{port}/?token={token}"]
     if lan:
-        ip = lan_ip()
-        if ip:
-            lines.append(f"Other devices:   http://{ip}:{port}/?token={token}")
+        for i, ip in enumerate(lan_ips()):
+            label = "Other devices:  " if i == 0 else "            or:  "
+            lines.append(f"{label} http://{ip}:{port}/?token={token}")
     lines.append(f"Password:        {token}")
     console.print(Panel("\n".join(lines), title="Web panel ready", border_style="green"), markup=False, highlight=False)
     console.print("[dim]Everything else is in the web panel. Press Start there to begin auto-rejoin.[/dim]")

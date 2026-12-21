@@ -202,14 +202,28 @@ def ensure_web_token(cfg):
     return tok
 
 
-def lan_ip():
+def lan_ips():
     rc, out, _ = su("ip -4 -o addr show scope global", 5)
+    found = []
     if rc == 0:
         for line in out.splitlines():
             parts = line.split()
             if "inet" in parts:
                 addr = parts[parts.index("inet") + 1].split("/")[0]
-                if not addr.startswith("127."):
-                    return addr
-    return None
+                if not addr.startswith("127.") and addr not in found:
+                    found.append(addr)
+
+    def rank(addr):
+        if addr.startswith("192.168."):
+            return 0
+        if addr.startswith("10."):
+            return 1
+        return 2
+
+    return sorted(found, key=rank)
+
+
+def lan_ip():
+    ips = lan_ips()
+    return ips[0] if ips else None
 
