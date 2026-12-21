@@ -69,7 +69,7 @@ EOF
     stty echo 2>/dev/null
     stty sane 2>/dev/null
     echo ""
-    if su -c true >/dev/null 2>&1; then
+    if su -c id 2>/dev/null | grep -q "uid=0"; then
         local ws_args="--profile $(printf '%q' "${RJ_PROFILE:-default}")"
         [ -n "$RJ_TARGET" ] && ws_args="$ws_args --target $(printf '%q' "$RJ_TARGET")"
         [ -n "$RJ_LAN" ] && ws_args="$ws_args --lan"

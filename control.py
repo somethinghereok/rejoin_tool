@@ -44,7 +44,7 @@ def build_boot_script(run_args="", command="run"):
         "#!/data/data/com.termux/files/usr/bin/bash\n"
         "command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock\n"
         "sleep 15\n"
-        "if su -c true >/dev/null 2>&1; then\n"
+        "if su -c id 2>/dev/null | grep -q 'uid=0'; then\n"
         f"    {root_command(command + tail)} >> {log_file} 2>&1\n"
         "else\n"
         f"    {shlex.quote(LAUNCHER)} {command}{tail} >> {log_file} 2>&1\n"
