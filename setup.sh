@@ -38,6 +38,7 @@ _rj_setup() {
 
     if [ -d "$INSTALL_DIR/.git" ]; then
         echo "[*] Cập nhật repo $INSTALL_DIR ..."
+        git -C "$INSTALL_DIR" config core.fileMode false
         git -C "$INSTALL_DIR" pull --ff-only || echo "[!] Bỏ qua git pull (có thay đổi local?)."
     elif [ -f "$INSTALL_DIR/main.py" ]; then
         echo "[*] Dùng mã nguồn local có sẵn: $INSTALL_DIR"
