@@ -65,6 +65,7 @@ PROFILE_FIELDS = {
     "server_hop": "bool",
     "fps_cap": "num",
     "max_ram_mb": "num",
+    "window_mode": ("freeform", "fullscreen"),
 }
 
 

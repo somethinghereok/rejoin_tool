@@ -91,7 +91,7 @@ def _chown_like_base(path):
 
 
 def monitor_running():
-    res = ipc_request("ping", timeout=1.0)
+    res = ipc_request("ping", timeout=4.0)
     if res.get("ok"):
         return True, (res.get("result") or {}).get("pid")
     return False, None

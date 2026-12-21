@@ -1449,7 +1449,26 @@ def cmd_pool(args):
     return 0
 
 
+_RUN_LOCK = None
+
+
+def _take_run_lock():
+    global _RUN_LOCK
+    import fcntl
+    fd = os.open(os.path.join(BASE, ".monitor.lock"), os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return False
+    _RUN_LOCK = fd
+    return True
+
+
 def cmd_run(args):
+    if not args.dry_run and not _take_run_lock():
+        console.print("[yellow]Auto-rejoin is already running. Not starting a second copy.[/yellow]")
+        return 0
     cfg = load_config()
     store = Store()
     from rjcore import Logger

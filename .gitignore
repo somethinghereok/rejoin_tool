@@ -19,3 +19,4 @@ __pycache__/
 *.pyc
 demo_auto_rejoin.py
 hub.json
+.monitor.lock
