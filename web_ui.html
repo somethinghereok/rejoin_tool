@@ -63,6 +63,10 @@ main{margin-left:220px;min-width:0;padding:28px 32px 40px;max-width:1400px}
 .meter.hi i{background:var(--warn)}
 @media (max-width:1100px){.cols,.grid2{grid-template-columns:minmax(0,1fr)}}
 .page{display:none}.page.on{display:block}
+[hidden]{display:none!important}
+.devbar{display:flex;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.devbar label{font-weight:550;font-size:13.5px}
+.devbar select{width:auto;min-width:220px;max-width:100%}
 h1{font-size:22px;margin:0 0 18px;font-weight:700}
 h2{font-size:15px;margin:0 0 12px;font-weight:650}
 .box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px}
@@ -149,6 +153,8 @@ summary:hover{color:var(--text)}
   <nav class="side" aria-label="Sections">
     <div class="brand">Rejoin Tool<small id="dev_name">&nbsp;</small></div>
     <div class="tabs">
+      <button class="tab" data-p="all" id="tab_all" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg>All devices</button>
       <button class="tab" data-p="home" aria-current="page">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>Home</button>
       <button class="tab" data-p="accounts">
@@ -168,7 +174,36 @@ summary:hover{color:var(--text)}
   </nav>
 
   <main>
+    <div class="devbar" id="devbar" hidden><label for="dev_sel">Device</label><select id="dev_sel"></select></div>
     <div class="banner" id="offline" role="alert">Can't reach the tool. Check that the phone is on and the panel is running. Retrying every few seconds.</div>
+
+    <section class="page" id="p_all" aria-labelledby="h_all">
+      <h1 id="h_all">All devices</h1>
+      <div class="cols">
+        <div class="box">
+          <div class="row" style="justify-content:space-between;margin-bottom:4px">
+            <h2 style="margin:0">Devices</h2>
+            <div class="row"><button class="btn primary" id="btn_start_all" type="button">Start all</button><button class="btn" id="btn_stop_all" type="button">Stop all</button></div>
+          </div>
+          <ul class="clones" id="devs"><li class="empty">Looking for devices...</li></ul>
+        </div>
+        <aside class="rail" aria-label="Totals for all devices">
+          <div class="box">
+            <h2>Totals</h2>
+            <div class="mini">
+              <div><b id="t_dev">-</b><span>Devices online</span></div>
+              <div><b id="t_game">-</b><span>Clones in game</span></div>
+              <div><b id="t_queue">-</b><span>Accounts waiting</span></div>
+            </div>
+          </div>
+          <div class="box">
+            <label class="f" for="all_link">Game for every device<span class="hint">Sets this game on every clone of every device.</span></label>
+            <input type="text" id="all_link" placeholder="Game ID or link">
+            <button class="btn primary full" style="margin-top:14px" id="btn_all_link" type="button">Save on all devices</button>
+          </div>
+        </aside>
+      </div>
+    </section>
 
     <section class="page on" id="p_home" aria-labelledby="h_home">
       <h1 id="h_home">Home</h1>
@@ -399,6 +434,8 @@ const PROF_MORE = {
 };
 const SORTED = {'acc_ok':'Good, finished','dead':'Dead','banned':'Banned','deleted':'Deleted','captcha':'Captcha','captcha-lock':'Captcha locked','faceid':'Face ID needed','warning':'Warned'};
 
+const HUB = !!window.RJ_HUB;
+let BASE = '', DEVS = [];
 let S = {status:null, settings:null, alive:false, logs:[], layout:{mode:'left_to_right', on:true}};
 
 const ERRORS = {
@@ -409,6 +446,7 @@ const ERRORS = {
   busy:'Still working on the last request. Try again in a moment.',
   use_rejoin_panel_for_this:'Start and Stop only work in the panel opened by web-setup.',
   not_running:'Auto-rejoin is not running.',
+  device_offline:'That device is not reachable right now.',
 };
 function errText(e){ if(!e) return 'Something went wrong. Check the Logs page.'; return ERRORS[e] || (String(e).includes(':') ? String(e) : 'Something went wrong ('+e+'). Check the Logs page.'); }
 function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
@@ -418,8 +456,10 @@ function headers(json){const h={};const t=localStorage.getItem('rj_token');if(t)
 
 async function api(path, body){
   const opt = body===undefined ? {headers:headers(false)} : {method:'POST',headers:headers(true),body:JSON.stringify(body)};
-  const r = await fetch(path, opt);
+  if(HUB && !BASE && path.startsWith('/api/')) throw new Error('nodev');
+  const r = await fetch((path.startsWith('/api/')?BASE:'')+path, opt);
   if(r.status===401){showLogin();throw new Error('auth');}
+  if(r.status===502) throw new Error('offline');
   return r.json();
 }
 async function act(action, extra={}, quiet=false){
@@ -436,7 +476,7 @@ async function busy(btn, label, fn){
 }
 
 function showLogin(){ $('login').style.display='flex'; $('login_pw').focus(); }
-$('btn_login').onclick = () => { localStorage.setItem('rj_token',$('login_pw').value.trim()); $('login').style.display='none'; refresh(); loadSettings(); };
+$('btn_login').onclick = () => { localStorage.setItem('rj_token',$('login_pw').value.trim()); $('login').style.display='none'; if(HUB) loadDevices(); refresh(); loadSettings(); };
 $('login_pw').onkeydown = e => { if(e.key==='Enter') $('btn_login').click(); };
 $('btn_logout').onclick = () => { localStorage.removeItem('rj_token'); location.reload(); };
 
@@ -447,7 +487,10 @@ $('theme_btn').onclick = () => { const t=document.documentElement.dataset.theme=
 function openPage(name){
   document.querySelectorAll('.tab').forEach(b=>{ if(b.dataset.p===name) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on', p.id==='p_'+name));
+  $('devbar').hidden = !HUB || name==='all';
+  if(name==='all'){ $('offline').style.display='none'; loadDevices(); }
   if(name==='logs') loadLogs();
+  if(name==='home') refresh();
   if(['game','settings','tools'].includes(name)) loadSettings();
   window.scrollTo(0,0);
 }
@@ -488,6 +531,7 @@ function renderClones(list){
 }
 
 async function refresh(){
+  if(HUB && (!BASE || $('p_all').classList.contains('on'))) return;
   try{
     const d = await api('/api/status');
     $('offline').style.display='none';
@@ -529,7 +573,7 @@ async function refresh(){
     if(typeof cs.sort_tabs==='boolean'){ S.layout={on:cs.sort_tabs, mode:cs.tiny_sort_tabs?'tiny':(cs.sort_tabs_mode||'left_to_right')}; $('layout_sel').value=S.layout.mode; $('autosort_sw').checked=S.layout.on; }
 
   }catch(e){
-    if(e.message!=='auth'){ $('offline').style.display='block'; $('mon_title').textContent='Not connected'; $('mon_light').className='light err'; $('btn_main').disabled=true; }
+    if(e.message!=='auth' && !(HUB && $('p_all').classList.contains('on'))){ $('offline').style.display='block'; $('mon_title').textContent='Not connected'; $('mon_light').className='light err'; $('btn_main').disabled=true; }
   }
 }
 
@@ -618,7 +662,7 @@ $('btn_ram').onclick = e => busy(e.target,'Working...',()=>act('clean_ram'));
 $('btn_opt').onclick = e => busy(e.target,'Working...',()=>act('optimize_cloud'));
 $('btn_shot').onclick = e => busy(e.target,'Loading...',async()=>{
   try{
-    const r=await fetch('/api/screenshot.png?ts='+Date.now(),{headers:headers(false)});
+    const r=await fetch(BASE+'/api/screenshot.png?ts='+Date.now(),{headers:headers(false)});
     if(!r.ok){toast('Screen not available');return;}
     const img=$('shot'); if(img.src) URL.revokeObjectURL(img.src);
     img.src=URL.createObjectURL(await r.blob()); img.style.display='block';
@@ -646,9 +690,88 @@ function renderLogs(){
 }
 $('log_filter').oninput=renderLogs;
 
-refresh(); loadSettings(); loadLogs();
+function devLine(d){
+  if(!d.online) return d.error==='unauthorized' ? 'Wrong password. Run web-setup in its Termux again.' : 'Not reachable. Check that its panel is running.';
+  if(!d.clones) return 'No clones found yet.';
+  return `${d.in_game} of ${d.clones} clones in game` + (d.queue?` · ${d.queue} account${d.queue===1?'':'s'} waiting`:'');
+}
+async function loadDevices(){
+  try{
+    const d = await api('/hub/devices');
+    if(!d.ok) return;
+    DEVS = d.devices || [];
+  }catch(e){ if(e.message!=='auth') $('devs').innerHTML='<li class="empty">Can\'t reach the hub. Check that its window is still open.</li>'; return; }
+  const sel=$('dev_sel');
+  sel.innerHTML = DEVS.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}${x.online?'':' (offline)'}</option>`).join('');
+  if(!BASE && DEVS.length){ const saved=localStorage.getItem('rj_dev'); pickDevice((DEVS.find(x=>x.id===saved)||DEVS.find(x=>x.online)||DEVS[0]).id, false); }
+  if(BASE) sel.value = BASE.slice(3);
+  const on=DEVS.filter(x=>x.online);
+  $('t_dev').textContent = `${on.length} of ${DEVS.length}`;
+  $('t_game').textContent = on.reduce((a,x)=>a+(x.in_game||0),0);
+  $('t_queue').textContent = on.reduce((a,x)=>a+(x.queue||0),0);
+  const ul=$('devs');
+  if(!DEVS.length){ ul.innerHTML='<li class="empty">No devices found yet. Start LDPlayer, run setup in each Termux, and wait a few seconds.</li>'; return; }
+  ul.innerHTML = DEVS.map(x=>{
+    const tone = !x.online ? 'err' : !x.running ? 'off' : (x.in_game===x.clones && x.clones ? 'ok' : 'warn');
+    const st = !x.online ? 'Offline' : x.running ? 'Running' : 'Stopped';
+    const n=esc(x.name), id=esc(x.id);
+    return `<li class="clone">
+      <span class="light ${tone}" aria-hidden="true"></span>
+      <div class="who"><div class="name">${n}</div><div class="sub">${esc(devLine(x))}</div></div>
+      <div class="st ${tone}">${st}</div>
+      <div class="acts">
+        <button class="btn" type="button" data-open="${id}" aria-label="Open ${n}">Open</button>
+        <button class="btn ${x.running?'danger':'primary'}" type="button" data-run="${id}" data-kind="${x.running?'stop':'start'}" ${x.online&&x.control?'':'disabled'} aria-label="${x.running?'Stop':'Start'} ${n}">${x.running?'Stop':'Start'}</button>
+      </div></li>`;
+  }).join('');
+  ul.querySelectorAll('button[data-open]').forEach(b=>b.onclick=()=>{ openPage('home'); pickDevice(b.dataset.open, true); });
+  ul.querySelectorAll('button[data-run]').forEach(b=>b.onclick=()=>busy(b,'...',async()=>{
+    const r = await devAction(b.dataset.run, 'monitor_'+b.dataset.kind);
+    toast(r.ok ? (b.dataset.kind==='stop'?'Stopped':'Started') : errText(r.error)); loadDevices();
+  }));
+}
+async function devAction(id, action, extra={}){
+  try{
+    const r = await fetch(`/d/${id}/api/action`, {method:'POST', headers:headers(true), body:JSON.stringify({action, ...extra})});
+    if(r.status===401){ showLogin(); return {ok:false}; }
+    return await r.json();
+  }catch(e){ return {ok:false, error:'device_offline'}; }
+}
+function pickDevice(id, load){
+  BASE = '/d/'+id; localStorage.setItem('rj_dev', id); $('dev_sel').value = id;
+  S.status=null; S.settings=null; S.logs=[];
+  $('mon_title').textContent='Loading...'; $('mon_sub').textContent='\u00a0';
+  $('clones').innerHTML='<li class="empty">Loading clones...</li>';
+  if(load){ refresh(); loadSettings(); loadLogs(); }
+}
+async function allDevices(btn, label, action, done){
+  await busy(btn, label, async()=>{
+    const on = DEVS.filter(x=>x.online && x.control);
+    if(!on.length){ toast('No devices online'); return; }
+    const res = await Promise.all(on.map(x=>devAction(x.id, action)));
+    toast(`${done} on ${res.filter(r=>r.ok).length} of ${on.length} devices`); loadDevices();
+  });
+}
+$('btn_start_all').onclick = e => allDevices(e.target, 'Starting...', 'monitor_start', 'Started');
+$('btn_stop_all').onclick = e => allDevices(e.target, 'Stopping...', 'monitor_stop', 'Stopped');
+$('btn_all_link').onclick = e => busy(e.target, 'Saving...', async()=>{
+  const target=$('all_link').value.trim(); if(!target){ toast('Paste a game ID or link first'); return; }
+  const on=DEVS.filter(x=>x.online);
+  const res=await Promise.all(on.map(x=>fetch(`/d/${x.id}/api/links`,{method:'POST',headers:headers(true),body:JSON.stringify({instance:'all',target})}).then(r=>r.json()).catch(()=>({ok:false}))));
+  toast(`Game saved on ${res.filter(r=>r.ok).length} of ${on.length} devices`); loadDevices();
+});
+$('dev_sel').onchange = e => pickDevice(e.target.value, true);
+
+if(HUB){
+  $('tab_all').hidden=false;
+  $('login').querySelector('p').textContent='It was shown in the hub window on the PC.';
+  openPage('all');
+  setInterval(()=>{ if($('p_all').classList.contains('on')) loadDevices(); }, 4000);
+} else {
+  refresh(); loadSettings(); loadLogs();
+}
 setInterval(refresh, 3000);
-setInterval(()=>{ if($('p_logs').classList.contains('on') || $('p_home').classList.contains('on')) loadLogs(); }, 5000);
+setInterval(()=>{ if((!HUB || BASE) && ($('p_logs').classList.contains('on') || $('p_home').classList.contains('on'))) loadLogs(); }, 5000);
 </script>
 </body>
 </html>

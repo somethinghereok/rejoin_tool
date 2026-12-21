@@ -80,6 +80,23 @@ Forgot the link or password? Run the web setup again. Get a new password with `-
 su -c "export PATH=\$PATH:/data/data/com.termux/files/usr/bin && /data/data/com.termux/files/home/rejoin_tool/rejoin web-setup --new-password"
 ```
 
+## One panel for many emulators (PC hub)
+
+Running several LDPlayer instances? Run the hub on the PC that runs LDPlayer, and control every instance from one link.
+
+1. Run setup in each instance's Termux as above.
+2. In LDPlayer, turn on ADB debugging for each instance (Settings, Other settings, ADB debugging: Open local connection).
+3. On that PC, install Python (`winget install Python.Python.3.12`), download this repo, and double-click `hub.bat`.
+4. Open the link it prints. Allow Python through the Windows firewall if you want to open it from another device.
+
+The hub finds every instance through adb, reads each panel password by itself, and lists them on the **All devices** page: start or stop one or all, set one game everywhere, or open any device for the full panel. It checks for new instances every 20 seconds. Its own password is in `hub.json`.
+
+Other phones can be added by hand in `hub.json`:
+
+```json
+"devices": [{"name": "My phone", "url": "http://192.168.1.20:8787", "token": "phone password"}]
+```
+
 ## Commands
 
 | Command | What it does |
